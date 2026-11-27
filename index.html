@@ -124,6 +124,18 @@ body { font-family:var(--font-ui); background:var(--bg); color:var(--text); min-
 .flashcard .sentence { font-family:var(--font-thai); font-size:0.95rem; color:var(--text-light); line-height:1.65; padding:12px; background:#F8F9FA; border-radius:12px; border-left:3px solid var(--gold); text-align:left; width:100%; }
 .flashcard .sentence-label { font-family:'Inter',sans-serif; font-size:0.7rem; color:var(--text-muted); margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px; }
 .tap-hint { color:var(--text-muted); font-size:0.85rem; margin-top:16px; }
+.flashcard[aria-disabled="true"] { cursor:default; }
+.flashcard.typing-card { min-height:240px; }
+.flashcard.typing-card.flipped { min-height:380px; }
+.typing-practice { width:100%; max-width:420px; margin-bottom:16px; }
+.typing-practice label { display:block; font-size:0.85rem; font-weight:600; margin-bottom:8px; }
+.typing-input { width:100%; border:2px solid #DDD; border-radius:12px; padding:10px 14px; font-family:var(--font-thai); font-size:1.3rem; line-height:1.6; background:var(--bg-card); color:var(--text); transition:border-color 0.2s; }
+.typing-input:focus { outline:2px solid var(--teal); outline-offset:2px; border-color:var(--teal); }
+.typing-input[aria-invalid="true"] { border-color:var(--red-dark); }
+.typing-input.correct { border-color:var(--teal); }
+.typing-feedback { min-height:2.8em; margin-top:8px; font-size:0.82rem; line-height:1.4; color:var(--text-light); }
+.typing-feedback.error { color:var(--red-dark); }
+.typing-feedback.correct { color:var(--teal); font-weight:600; }
 
 .rating-buttons { display:flex; gap:10px; width:100%; max-width:420px; }
 .rate-btn { flex:1; border:none; border-radius:var(--radius-sm); padding:16px 8px; font-size:0.95rem; font-weight:600; cursor:pointer; transition:var(--transition); color:white; }
@@ -232,6 +244,7 @@ body { font-family:var(--font-ui); background:var(--bg); color:var(--text); min-
 .nav-buttons { display:flex; gap:10px; width:100%; max-width:420px; }
 .nav-btn { flex:1; border:none; border-radius:var(--radius-sm); padding:14px 8px; font-size:0.95rem; font-weight:600; cursor:pointer; transition:var(--transition); display:flex; flex-direction:column; align-items:center; gap:2px; color:white; }
 .nav-btn:active { transform:scale(0.95); }
+.nav-btn:disabled { opacity:0.45; cursor:not-allowed; transform:none; }
 .nav-btn .nav-key { font-size:0.65rem; opacity:0.7; }
 .nav-prev { background:var(--text-light); }
 .nav-flip { background:var(--green); }
@@ -317,6 +330,10 @@ body { font-family:var(--font-ui); background:var(--bg); color:var(--text); min-
 .mode-select { max-width:480px; margin:0 auto; padding:20px; }
 .mode-select-title { font-size:1.4rem; font-weight:800; text-align:center; margin-bottom:8px; }
 .mode-select-sub { font-size:0.9rem; color:var(--text-light); text-align:center; margin-bottom:24px; }
+.typing-option { display:flex; align-items:flex-start; gap:12px; padding:12px 0; margin-bottom:12px; cursor:pointer; }
+.typing-option input { width:20px; height:20px; margin-top:2px; flex-shrink:0; accent-color:var(--teal); }
+.typing-option strong { display:block; font-size:0.95rem; margin-bottom:4px; }
+.typing-option .description { display:block; font-size:0.82rem; line-height:1.5; color:var(--text-light); }
 .mode-btn { border:none; border-radius:var(--radius); padding:24px; margin-bottom:12px; cursor:pointer; transition:var(--transition); display:flex; align-items:center; gap:16px; color:white; }
 .mode-btn:hover { transform:translateY(-2px); box-shadow:var(--shadow-lg); }
 .mode-btn:active { transform:scale(0.98); }
@@ -6958,6 +6975,10 @@ var adaptiveWrongStreak = 0;
 var adaptiveCorrect = 0;
 var adaptiveWrong = 0;
 var selectedDeck = null;
+var studyTyping = false;
+var typingState = null;
+var studyCardAnswerHtml = '';
+var studyCardPending = false;
 var deckBuilderDeckId = null;
 var deckBuilderResults = [];
 let searchSelectedIdx = -1;
@@ -7411,7 +7432,27 @@ function selectDeck(deck) {
   showModeSelect();
 }
 
+function deckTypingKey(deck) {
+  if (deck.type === 'custom') return 'custom_' + deck.id;
+  if (deck.type === 'bookmark') return 'bookmarks';
+  if (deck.subtype === 'part') return 'level_' + deck.level + '_part_' + deck.part;
+  if (deck.subtype === 'level' || deck.subtype === 'level_all') return 'level_' + deck.level;
+  return 'mixed_all';
+}
+
+function getDeckTypingEnabled(deck) {
+  return !!(currentStudent && deck && currentStudent.typingDecks && currentStudent.typingDecks[deckTypingKey(deck)]);
+}
+
+function setDeckTypingEnabled(enabled) {
+  if (!currentStudent || !selectedDeck) return;
+  if (!currentStudent.typingDecks) currentStudent.typingDecks = {};
+  currentStudent.typingDecks[deckTypingKey(selectedDeck)] = !!enabled;
+  saveStudent(currentStudent);
+}
+
 function showModeSelect() {
+  typingState = null;
   var deckName = getDeckName(selectedDeck);
   var wordCount = getDeckWordIndices(selectedDeck).length;
   var dueInDeck = 0;
@@ -7437,6 +7478,7 @@ function showModeSelect() {
   content.innerHTML = '<div class="mode-select">' +
     '<div class="mode-select-title">' + deckName + '</div>' +
     '<div class="mode-select-sub">' + wordCount + ' words in this deck · Choose a study mode</div>' +
+    '<label class="typing-option"><input type="checkbox" id="deckTyping" onchange="setDeckTypingEnabled(this.checked)"' + (getDeckTypingEnabled(selectedDeck) ? ' checked' : '') + '><span><strong>Typing</strong><span class="description">Type the Thai word correctly before revealing the answer in Flash or SRS.</span></span></label>' +
     '<button class="mode-btn flash" onclick="startFlashMode()"><div class="mode-icon">🔄</div><div class="mode-info"><div class="mode-name">Flash</div><div class="mode-desc">' + flashSub + ' · Flip cards, no tracking</div></div></button>' +
     '<button class="mode-btn srs" onclick="startSRSMode()"><div class="mode-icon">📖</div><div class="mode-info"><div class="mode-name">SRS</div><div class="mode-desc">' + srsSub + ' · Spaced repetition</div></div></button>' +
     '<button class="mode-btn quiz" onclick="startQuizMode()"' + (wordCount < 4 ? ' disabled style="opacity:0.5"' : '') + '><div class="mode-icon">📝</div><div class="mode-info"><div class="mode-name">Quiz</div><div class="mode-desc">' + quizSub + ' · MCQ test</div></div></button>' +
@@ -7459,6 +7501,7 @@ function startFlashMode() {
   studyQueue = words;
   studyIndex = 0;
   studyType = 'free';
+  studyTyping = getDeckTypingEnabled(selectedDeck);
   sessionWordList = [];
   recordStudyActivity();
   startTimer();
@@ -7480,6 +7523,7 @@ function startSRSMode() {
   studyQueue = due.slice(0, currentStudent.reviewLimit || 20).concat(newWords.slice(0, currentStudent.dailyGoal || 10));
   studyIndex = 0;
   studyType = 'srs';
+  studyTyping = getDeckTypingEnabled(selectedDeck);
   sessionWordList = [];
   recordStudyActivity();
   startTimer();
@@ -7613,7 +7657,75 @@ function rateWord(word, rating) {
   saveStudent(currentStudent);
 }
 
+// ============ TYPING PRACTICE ============
+function escapeStudyHtml(value) {
+  return String(value || '').replace(/[&<>"']/g, function(char) {
+    return {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char];
+  });
+}
+
+function isTypingLocked() {
+  return studyTyping && (!typingState || typingState.word !== studyQueue[studyIndex] || !typingState.correct);
+}
+
+function updateTypingControls() {
+  var locked = isTypingLocked();
+  var card = document.getElementById('flashcard');
+  var flip = document.getElementById('flipButton');
+  var next = document.getElementById('nextButton');
+  if (card) card.setAttribute('aria-disabled', String(locked));
+  if (flip) flip.disabled = locked;
+  if (next) next.disabled = locked;
+}
+
+function checkTypingInput(event) {
+  var input = document.getElementById('typingInput');
+  var feedback = document.getElementById('typingFeedback');
+  if (!typingState || !input || !feedback || studyCardPending) return;
+  if (typingState.composing || (event && event.isComposing)) {
+    typingState.correct = false;
+    updateTypingControls();
+    return;
+  }
+  // Keep Thai vowels and tone marks intact; compare the whole word, not its length.
+  var typed = input.value.normalize('NFC');
+  var expected = typingState.word.normalize('NFC');
+  typingState.correct = typed === expected;
+  var incorrect = typed.length > 0 && expected.indexOf(typed) !== 0;
+  input.setAttribute('aria-invalid', String(incorrect));
+  input.classList.toggle('correct', typingState.correct);
+  feedback.className = 'typing-feedback' + (typingState.correct ? ' correct' : incorrect ? ' error' : '');
+  feedback.textContent = typingState.correct ? '✓ Correct! Press Enter or Flip to reveal.' :
+    incorrect ? 'Check your spelling, vowels, and tone marks.' :
+    typed ? 'Keep going…' : 'Use your Thai keyboard to type the word above.';
+  updateTypingControls();
+}
+
+function startTypingComposition() {
+  if (!typingState) return;
+  typingState.composing = true;
+  typingState.correct = false;
+  updateTypingControls();
+}
+
+function endTypingComposition() {
+  if (!typingState) return;
+  typingState.composing = false;
+  checkTypingInput();
+}
+
+function handleTypingKeydown(event) {
+  if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || (typingState && typingState.composing)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  checkTypingInput();
+  flipCard();
+}
+
 function renderStudyCard() {
+  studyCardPending = false;
+  typingState = null;
+  studyCardAnswerHtml = '';
   if (studyIndex >= studyQueue.length) { showCompletion(); return; }
   var word = studyQueue[studyIndex];
   var wd = getWordData(word);
@@ -7624,34 +7736,71 @@ function renderStudyCard() {
   var content = document.getElementById('studyContent');
   var bmIcon = isBookmarked(word) ? '🔖' : '🏷️';
   var bmClass = isBookmarked(word) ? 'bookmark-btn active' : 'bookmark-btn';
+  typingState = studyTyping ? {word:word, correct:false, composing:false} : null;
 
-  var frontHtml = '<div class="word">' + wd.word + '</div><div class="pos">' + (wd.pos || '') + '</div><div class="tap-hint">Tap or press Space to reveal</div>';
-  var backHtml = '<div class="word">' + wd.word + '</div><div class="pos">' + (wd.pos || '') + '</div><div class="def">' + (wd.english || '') + '</div>';
+  var wordHtml = '<div class="word" lang="th">' + escapeStudyHtml(wd.word) + '</div><div class="pos">' + escapeStudyHtml(wd.pos) + '</div>';
+  var frontHtml = wordHtml + '<div class="tap-hint">' + (studyTyping ? 'Type this word to unlock the answer' : 'Tap or press Space to reveal') + '</div>';
+  var backHtml = wordHtml + '<div class="def">' + escapeStudyHtml(wd.english) + '</div>';
   if (wd.thai_def) {
-    backHtml += '<div class="thai-def">' + wd.thai_def + '</div>';
+    backHtml += '<div class="thai-def" lang="th">' + escapeStudyHtml(wd.thai_def) + '</div>';
   }
   if (wd.sample) {
-    backHtml += '<div class="sentence-label">Example</div><div class="sentence">' + wd.sample + '</div>';
+    backHtml += '<div class="sentence-label">Example</div><div class="sentence" lang="th">' + escapeStudyHtml(wd.sample) + '</div>';
   }
+  studyCardAnswerHtml = backHtml;
+  var cardHtml = '<div class="flashcard-container"><div class="bookmark-row"><button class="' + bmClass + '" data-bm-word="' + escapeStudyHtml(word) + '" onclick="toggleCurrentBookmark()" aria-label="Toggle bookmark">' + bmIcon + '</button></div><div class="flashcard' + (studyTyping ? ' typing-card' : '') + '" id="flashcard" role="button" tabindex="0" aria-label="' + escapeStudyHtml(word) + ' — Reveal answer" aria-disabled="' + studyTyping + '" onclick="flipCard()" onkeydown="if(event.key === \'Enter\'){event.preventDefault();flipCard();}"><div class="flashcard-front flashcard-face" aria-hidden="false">' + frontHtml + '</div><div class="flashcard-back flashcard-face" id="studyCardAnswer" aria-hidden="true"></div></div></div>';
+  var typingHtml = studyTyping ? '<div class="typing-practice"><label for="typingInput">Type the Thai word</label><input class="typing-input" id="typingInput" type="text" lang="th" placeholder="พิมพ์คำภาษาไทย" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="typingFeedback" aria-invalid="false"><div class="typing-feedback" id="typingFeedback" role="status" aria-live="polite" aria-atomic="true">Use your Thai keyboard to type the word above.</div></div>' : '';
+  var flipHtml = '<button class="nav-btn nav-flip" id="flipButton" onclick="flipCard()"' + (studyTyping ? ' disabled' : '') + '>🔄 Flip<span class="nav-key">' + (studyTyping ? 'Enter' : 'Space') + '</span></button>';
 
   if (studyType === 'free') {
-    content.innerHTML = '<div class="flashcard-container"><div class="bookmark-row"><button class="' + bmClass + '" data-bm-word="' + word + '" onclick="event.stopPropagation();toggleBookmark(\'' + word.replace(/'/g, "\'") + '\')">' + bmIcon + '</button></div><div class="flashcard" id="flashcard" onclick="flipCard()"><div class="flashcard-face">' + frontHtml + '</div><div class="flashcard-back flashcard-face">' + backHtml + '</div></div></div><div class="nav-buttons"><button class="nav-btn nav-prev" onclick="prevCard()">◀️<span class="nav-key">←</span></button><button class="nav-btn nav-flip" onclick="flipCard()">🔄 Flip<span class="nav-key">Space</span></button><button class="nav-btn nav-next" onclick="nextCard()">Next ▶️<span class="nav-key">→</span></button></div><div class="nav-hints"><kbd>Space</kbd> flip · <kbd>←</kbd> prev · <kbd>→</kbd> next · <kbd>B</kbd> bookmark</div>';
+    content.innerHTML = cardHtml + typingHtml + '<div class="nav-buttons"><button class="nav-btn nav-prev" onclick="prevCard()">◀️<span class="nav-key">←</span></button>' + flipHtml + '<button class="nav-btn nav-next" id="nextButton" onclick="nextCard()"' + (studyTyping ? ' disabled' : '') + '>Next ▶️<span class="nav-key">→</span></button></div><div class="nav-hints">' + (studyTyping ? 'Type correctly, then press <kbd>Enter</kbd> to reveal' : '<kbd>Space</kbd> flip') + ' · <kbd>←</kbd> prev · <kbd>→</kbd> next · <kbd>B</kbd> bookmark</div>';
   } else if (studyType === 'srs') {
     var isNew = !currentStudent.progress[word];
-    content.innerHTML = '<div class="flashcard-container"><div class="bookmark-row"><button class="' + bmClass + '" data-bm-word="' + word + '" onclick="event.stopPropagation();toggleBookmark(\'' + word.replace(/'/g, "\'") + '\')">' + bmIcon + '</button></div><div class="flashcard" id="flashcard" onclick="flipCard()"><div class="flashcard-face">' + frontHtml + '</div><div class="flashcard-back flashcard-face">' + backHtml + '</div></div></div><div class="rating-buttons" id="ratingButtons" style="display:none"><button class="rate-btn rate-again" onclick="rateCard(1)">Again<span class="time-hint">1m</span></button><button class="rate-btn rate-hard" onclick="rateCard(2)">Hard<span class="time-hint">10m</span></button><button class="rate-btn rate-good" onclick="rateCard(3)">Good<span class="time-hint">1d</span></button><button class="rate-btn rate-easy" onclick="rateCard(4)">Easy<span class="time-hint">4d+</span></button></div><div class="nav-hints" id="srsHints" style="display:none">' + (isNew ? '✨ New word · ' : '') + '<kbd>Space</kbd> flip · <kbd>A</kbd> again · <kbd>S</kbd> hard · <kbd>D</kbd> good · <kbd>F</kbd> easy · <kbd>B</kbd> bookmark</div>';
+    content.innerHTML = cardHtml + typingHtml + (studyTyping ? '<div class="nav-buttons" id="typingReveal">' + flipHtml + '</div>' : '') + '<div class="rating-buttons" id="ratingButtons" style="display:none"><button class="rate-btn rate-again" onclick="rateCard(1)">Again<span class="time-hint">1m</span></button><button class="rate-btn rate-hard" onclick="rateCard(2)">Hard<span class="time-hint">10m</span></button><button class="rate-btn rate-good" onclick="rateCard(3)">Good<span class="time-hint">1d</span></button><button class="rate-btn rate-easy" onclick="rateCard(4)">Easy<span class="time-hint">4d+</span></button></div><div class="nav-hints" id="srsHints" style="display:none">' + (isNew ? '✨ New word · ' : '') + '<kbd>Space</kbd> flip · <kbd>A</kbd> again · <kbd>S</kbd> hard · <kbd>D</kbd> good · <kbd>F</kbd> easy · <kbd>B</kbd> bookmark</div>';
+  }
+  if (studyTyping) {
+    var input = document.getElementById('typingInput');
+    input.addEventListener('input', checkTypingInput);
+    input.addEventListener('compositionstart', startTypingComposition);
+    input.addEventListener('compositionend', endTypingComposition);
+    input.addEventListener('keydown', handleTypingKeydown);
+    input.focus({preventScroll:true});
   }
 }
 
 function flipCard() {
-  document.getElementById('flashcard').classList.toggle('flipped');
-  if (studyType !== 'free') {
-    document.getElementById('ratingButtons').style.display = 'flex';
+  var card = document.getElementById('flashcard');
+  if (!card || studyCardPending) return;
+  var input = document.getElementById('typingInput');
+  if (isTypingLocked()) {
+    if (input) input.focus({preventScroll:true});
+    return;
+  }
+  card.querySelector('.flashcard-back').innerHTML = studyCardAnswerHtml;
+  var flipped = card.classList.toggle('flipped');
+  card.querySelector('.flashcard-front').setAttribute('aria-hidden', String(flipped));
+  card.querySelector('.flashcard-back').setAttribute('aria-hidden', String(!flipped));
+  card.setAttribute('aria-label', studyQueue[studyIndex] + (flipped ? ' — Hide answer' : ' — Reveal answer'));
+  if (flipped) card.setAttribute('aria-describedby', 'studyCardAnswer');
+  else card.removeAttribute('aria-describedby');
+  if (input) {
+    input.readOnly = flipped;
+    document.getElementById('typingFeedback').textContent = flipped ? '✓ Word typed correctly.' : '✓ Correct! Press Enter or Flip to reveal.';
+    if (flipped) input.blur();
+  }
+  if (studyType === 'srs') {
+    document.getElementById('ratingButtons').style.display = flipped ? 'flex' : 'none';
+    var typingReveal = document.getElementById('typingReveal');
+    if (typingReveal) typingReveal.style.display = flipped ? 'none' : 'flex';
     var srsHints = document.getElementById('srsHints');
-    if (srsHints) srsHints.style.display = 'block';
+    if (srsHints) srsHints.style.display = flipped ? 'block' : 'none';
   }
 }
 
 function rateCard(rating) {
+  var card = document.getElementById('flashcard');
+  if (studyType !== 'srs' || !card || !card.classList.contains('flipped') || isTypingLocked() || studyCardPending) return;
+  studyCardPending = true;
   var colors = {1:'red', 2:'orange', 3:'green', 4:'blue'};
   flashScreen(colors[rating] || 'blue');
   var btn = document.querySelectorAll('.rate-btn')[rating-1];
@@ -7665,12 +7814,14 @@ function rateCard(rating) {
 }
 
 function nextCard() {
+  if (!document.getElementById('flashcard') || studyCardPending || isTypingLocked()) return;
   studyIndex++;
   if (studyIndex >= studyQueue.length) { showCompletion(); return; }
   renderStudyCard();
 }
 
 function prevCard() {
+  if (!document.getElementById('flashcard') || studyCardPending) return;
   if (studyIndex > 0) studyIndex--;
   renderStudyCard();
 }
@@ -7681,7 +7832,9 @@ function toggleCurrentBookmark() {
 
 function handleStudyKeydown(e) {
   if (!document.getElementById('studyView').classList.contains('active')) return;
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.isComposing || e.keyCode === 229 || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+  if ((studyType === 'free' || studyType === 'srs') && !document.getElementById('flashcard')) return;
   if (studyType === 'adaptive') {
     var opts = document.querySelectorAll('.quiz-option:not(.disabled)');
     if (e.key === 'a' || e.key === 'A') { e.preventDefault(); if (opts[0]) answerAdaptive(opts[0]); }
@@ -8045,6 +8198,7 @@ function openWordFromSearch(resultIdx) {
   studyIndex = studyQueue.indexOf(w.word);
   if (studyIndex === -1) studyIndex = 0;
   studyType = 'free';
+  studyTyping = getDeckTypingEnabled(deck);
   closeSearch();
   startTimer();
   document.getElementById('studyTitle').textContent = '🔄 ' + getDeckName(deck);
@@ -8299,6 +8453,11 @@ window.showModeSelect = showModeSelect;
 window.startFlashMode = startFlashMode;
 window.startSRSMode = startSRSMode;
 window.startQuizMode = startQuizMode;
+window.setDeckTypingEnabled = setDeckTypingEnabled;
+window.checkTypingInput = checkTypingInput;
+window.startTypingComposition = startTypingComposition;
+window.endTypingComposition = endTypingComposition;
+window.handleTypingKeydown = handleTypingKeydown;
 window.startAdaptive = startAdaptive;
 window.backToDashboard = backToDashboard;
 window.exitStudy = exitStudy;

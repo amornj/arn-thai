@@ -2,6 +2,10 @@
 
 Thai→English vocabulary filtered from LEXITON dictionary (40,854 → 5,000 high-yield words).
 
+## Typing mode
+
+Open any premade, bookmarked, or custom deck, check **Typing**, then choose **Flash** or **SRS**. Type the displayed Thai word correctly, including vowels and tone marks, then press **Enter** or **Flip** to reveal the meaning. Each new card requires typing again. The checkbox setting is saved for that deck and student profile.
+
 ## Source
 - **Dictionary**: [LEXITRON](https://github.com/chameleonTK/thai-dictionary) (`telex.xml`) — 40,854 Thai→English entries
 - **Frequency list**: [Phupha Thai Word Frequency](https://zenodo.org/records/18490474) — 61,577 words ranked by Common Crawl frequency
