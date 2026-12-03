@@ -137,6 +137,61 @@ body { font-family:var(--font-ui); background:var(--bg); color:var(--text); min-
 .typing-feedback.error { color:var(--red-dark); }
 .typing-feedback.correct { color:var(--teal); font-weight:600; }
 
+.typing-keyboard { width:100%; max-width:780px; margin:4px 0 20px; }
+.keyboard-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+.keyboard-title { font-size:0.9rem; font-weight:700; }
+.keyboard-layer { font-size:0.75rem; color:var(--text-light); }
+.keyboard-legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:0.75rem; line-height:1.5; color:var(--text-light); margin-bottom:12px; }
+.keyboard-legend strong { color:var(--teal); }
+.keyboard-rows { display:flex; flex-direction:column; gap:6px; }
+.keyboard-row { display:flex; gap:5px; }
+.keyboard-key { flex:var(--key-width,1) 1 0; min-width:0; height:64px; position:relative; padding:0; border:1px solid #D8DDD9; border-bottom:3px solid #C6CECA; border-radius:8px; background:var(--bg-card); color:var(--text); cursor:pointer; touch-action:manipulation; transition:background 100ms,color 100ms,transform 100ms,border-color 100ms; font-family:var(--font-ui); }
+.keyboard-key:hover { background:#F0F8F6; }
+.keyboard-key:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+.keyboard-english { position:absolute; top:7px; left:7px; color:var(--text-light); font-size:0.7rem; font-weight:600; line-height:1; }
+.keyboard-thai { position:absolute; right:7px; font-family:var(--font-thai); font-size:1.3rem; font-weight:600; line-height:1.4; }
+.keyboard-thai.base { bottom:3px; color:var(--teal); }
+.keyboard-thai.shift { top:3px; color:var(--text-light); font-size:1.1rem; }
+.keyboard-key.special { font-size:0.7rem; font-weight:600; color:var(--text-light); }
+.keyboard-row:last-child .keyboard-key { height:40px; }
+.keyboard-key.next-key { border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); background:#FFFBEB; }
+.typing-keyboard.shift-active .keyboard-thai.shift { color:var(--teal); }
+.typing-keyboard.shift-active .keyboard-thai.base { color:var(--text-light); }
+.keyboard-key.is-pressed,.keyboard-key.shift-on { background:var(--teal); border-color:var(--teal); color:white; transform:translateY(2px); box-shadow:0 0 0 2px rgba(13,148,136,0.15); }
+.typing-keyboard .keyboard-key.is-pressed span { color:white; }
+.keyboard-hint { min-height:2em; margin-top:12px; font-size:0.82rem; line-height:1.6; color:var(--text-light); }
+.keyboard-hint .hint-char { font-family:var(--font-thai); font-size:1.1rem; color:var(--text); font-weight:700; }
+.keyboard-hint kbd { font-family:var(--font-ui); font-weight:600; color:var(--text); }
+.study-content.typing-study > * { flex-shrink:0; }
+@media (min-width:1050px) {
+  .study-content.typing-study { display:grid; grid-template-columns:minmax(240px,320px) minmax(0,780px); grid-template-rows:repeat(4,auto); gap:0 32px; justify-content:center; align-content:start; align-items:start; padding:32px; }
+  .typing-study .flashcard-container { grid-column:1; grid-row:1; }
+  .typing-study .typing-practice { grid-column:1; grid-row:2; }
+  .typing-study .nav-buttons,.typing-study .rating-buttons { grid-column:1; grid-row:3; }
+  .typing-study .nav-hints { grid-column:1; grid-row:4; }
+  .typing-study .typing-keyboard { grid-column:2; grid-row:1 / 5; align-self:start; margin-top:28px; }
+}
+@media (max-width:600px) {
+  .typing-study { padding:12px; }
+  .typing-study .flashcard.typing-card:not(.flipped) { min-height:130px; padding:16px; }
+  .typing-study .flashcard:not(.flipped) .word { font-size:2.4rem; }
+  .typing-study .flashcard:not(.flipped) .tap-hint { margin-top:8px; font-size:0.78rem; }
+  .typing-study .flashcard-container { margin-bottom:12px; }
+  .keyboard-rows { gap:4px; }
+  .keyboard-row { gap:3px; }
+  .keyboard-key { height:66px; border-radius:5px; }
+  .keyboard-row:last-child .keyboard-key { height:34px; }
+  .keyboard-english { top:6px; left:0; right:0; text-align:center; font-size:0.58rem; }
+  .keyboard-thai { left:0; right:0; text-align:center; font-size:1.05rem; }
+  .keyboard-thai.shift { top:18px; font-size:0.95rem; }
+  .keyboard-key.special { font-size:0.56rem; overflow-wrap:anywhere; }
+  .keyboard-legend { font-size:0.7rem; gap:4px 10px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .keyboard-key { transition:none; }
+  .keyboard-key.is-pressed,.keyboard-key.shift-on { transform:none; }
+}
+
 .rating-buttons { display:flex; gap:10px; width:100%; max-width:420px; }
 .rate-btn { flex:1; border:none; border-radius:var(--radius-sm); padding:16px 8px; font-size:0.95rem; font-weight:600; cursor:pointer; transition:var(--transition); color:white; }
 .rate-btn:active { transform:scale(0.85); }
@@ -7452,6 +7507,8 @@ function setDeckTypingEnabled(enabled) {
 }
 
 function showModeSelect() {
+  resetKeyboardPresses();
+  document.getElementById('studyContent').classList.remove('typing-study');
   typingState = null;
   var deckName = getDeckName(selectedDeck);
   var wordCount = getDeckWordIndices(selectedDeck).length;
@@ -7478,7 +7535,7 @@ function showModeSelect() {
   content.innerHTML = '<div class="mode-select">' +
     '<div class="mode-select-title">' + deckName + '</div>' +
     '<div class="mode-select-sub">' + wordCount + ' words in this deck · Choose a study mode</div>' +
-    '<label class="typing-option"><input type="checkbox" id="deckTyping" onchange="setDeckTypingEnabled(this.checked)"' + (getDeckTypingEnabled(selectedDeck) ? ' checked' : '') + '><span><strong>Typing</strong><span class="description">Type the Thai word correctly before revealing the answer in Flash or SRS.</span></span></label>' +
+    '<label class="typing-option"><input type="checkbox" id="deckTyping" onchange="setDeckTypingEnabled(this.checked)"' + (getDeckTypingEnabled(selectedDeck) ? ' checked' : '') + '><span><strong>Typing</strong><span class="description">Type the Thai word before revealing the answer in Flash or SRS. Includes a Thai / English keyboard guide.</span></span></label>' +
     '<button class="mode-btn flash" onclick="startFlashMode()"><div class="mode-icon">🔄</div><div class="mode-info"><div class="mode-name">Flash</div><div class="mode-desc">' + flashSub + ' · Flip cards, no tracking</div></div></button>' +
     '<button class="mode-btn srs" onclick="startSRSMode()"><div class="mode-icon">📖</div><div class="mode-info"><div class="mode-name">SRS</div><div class="mode-desc">' + srsSub + ' · Spaced repetition</div></div></button>' +
     '<button class="mode-btn quiz" onclick="startQuizMode()"' + (wordCount < 4 ? ' disabled style="opacity:0.5"' : '') + '><div class="mode-icon">📝</div><div class="mode-info"><div class="mode-name">Quiz</div><div class="mode-desc">' + quizSub + ' · MCQ test</div></div></button>' +
@@ -7489,6 +7546,7 @@ function showModeSelect() {
 }
 
 function backToDashboard() {
+  resetKeyboardPresses();
   document.getElementById('studyView').classList.remove('active');
   stopTimer();
   renderDashboard();
@@ -7573,6 +7631,7 @@ function generateQuizQuestion(word, deckWords) {
 }
 
 function renderQuizCard() {
+  document.getElementById('studyContent').classList.remove('typing-study');
   if (quizIndex >= quizQuestions.length) { showCompletion(); return; }
   var q = quizQuestions[quizIndex];
   var total = quizQuestions.length;
@@ -7658,6 +7717,195 @@ function rateWord(word, rating) {
 }
 
 // ============ TYPING PRACTICE ============
+// Thai Kedmanee, aligned to physical KeyboardEvent.code positions (US QWERTY).
+// Each printable key shows English, Thai without Shift, and Thai with Shift.
+// Reference: https://unicode.org/cldr/cldr-aux/charts/27/keyboards/layouts/th.html
+var THAI_KEY_ROWS = [
+  [['Backquote','` ~','_','%'],['Digit1','1 !','ๅ','+'],['Digit2','2 @','/','๑'],['Digit3','3 #','-','๒'],['Digit4','4 $','ภ','๓'],['Digit5','5 %','ถ','๔'],['Digit6','6 ^','ุ','ู'],['Digit7','7 &','ึ','฿'],['Digit8','8 *','ค','๕'],['Digit9','9 (','ต','๖'],['Digit0','0 )','จ','๗'],['Minus','- _','ข','๘'],['Equal','= +','ช','๙'],['Backspace','⌫','','',2]],
+  [['Tab','Tab','','',1.5],['KeyQ','Q','ๆ','๐'],['KeyW','W','ไ','"'],['KeyE','E','ำ','ฎ'],['KeyR','R','พ','ฑ'],['KeyT','T','ะ','ธ'],['KeyY','Y','ั','ํ'],['KeyU','U','ี','๊'],['KeyI','I','ร','ณ'],['KeyO','O','น','ฯ'],['KeyP','P','ย','ญ'],['BracketLeft','[ {','บ','ฐ'],['BracketRight','] }','ล',','],['Backslash','\\ |','ฃ','ฅ',1.5]],
+  [['CapsLock','Caps','','',1.75],['KeyA','A','ฟ','ฤ'],['KeyS','S','ห','ฆ'],['KeyD','D','ก','ฏ'],['KeyF','F','ด','โ'],['KeyG','G','เ','ฌ'],['KeyH','H','้','็'],['KeyJ','J','่','๋'],['KeyK','K','า','ษ'],['KeyL','L','ส','ศ'],['Semicolon','; :','ว','ซ'],['Quote',"' \"",'ง','.',1],['Enter','Enter','','',2.25]],
+  [['ShiftLeft','Shift','','',2.25],['KeyZ','Z','ผ','('],['KeyX','X','ป',')'],['KeyC','C','แ','ฉ'],['KeyV','V','อ','ฮ'],['KeyB','B','ิ','ฺ'],['KeyN','N','ื','์'],['KeyM','M','ท','?'],['Comma',', <','ม','ฒ'],['Period','. >','ใ','ฬ'],['Slash','/ ?','ฝ','ฦ'],['ShiftRight','Shift','','',2.75]],
+  [['ArrowLeft','←','','',1.5],['Space','Space','','',12],['ArrowRight','→','','',1.5]]
+];
+var keyboardShiftHeld = false;
+var keyboardPressTimers = {};
+var keyboardHeldKeys = {};
+
+function displayKeyboardChar(char) {
+  // A dotted circle gives floating Thai vowels and tone marks a visible baseline.
+  return /^[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]$/.test(char) ? '\u25CC' + char : char;
+}
+
+function findThaiKey(char) {
+  for (var r = 0; r < THAI_KEY_ROWS.length; r++) {
+    for (var k = 0; k < THAI_KEY_ROWS[r].length; k++) {
+      var key = THAI_KEY_ROWS[r][k];
+      if (key[2] === char || key[3] === char || (char === ' ' && key[0] === 'Space')) {
+        return {code:key[0], label:key[1], shift:key[3] === char};
+      }
+    }
+  }
+  return null;
+}
+
+function renderTypingKeyboard() {
+  var rows = THAI_KEY_ROWS.map(function(row) {
+    return '<div class="keyboard-row">' + row.map(function(key) {
+      var printable = !!key[2];
+      var english = printable ? key[1].split(' ')[0] : key[1];
+      var label = printable ? english + ': ' + displayKeyboardChar(key[2]) + ', Shift: ' + displayKeyboardChar(key[3]) : english;
+      // Tab and Caps are physical-key guides; do not change focus or OS Caps Lock on click.
+      var guideOnly = key[0] === 'Tab' || key[0] === 'CapsLock';
+      return '<button type="button" class="keyboard-key' + (printable ? '' : ' special') + '" data-key-code="' + key[0] + '" style="--key-width:' + (key[4] || 1) + '" aria-label="' + escapeStudyHtml(label) + '"' + (guideOnly ? ' aria-disabled="true"' : '') + (key[0].indexOf('Shift') === 0 ? ' aria-pressed="false"' : '') + '>' +
+        (printable ? '<span class="keyboard-english">' + escapeStudyHtml(english) + '</span><span class="keyboard-thai shift" lang="th">' + escapeStudyHtml(displayKeyboardChar(key[3])) + '</span><span class="keyboard-thai base" lang="th">' + escapeStudyHtml(displayKeyboardChar(key[2])) + '</span>' : escapeStudyHtml(english)) + '</button>';
+    }).join('') + '</div>';
+  }).join('');
+  return '<section class="typing-keyboard" id="typingKeyboard" aria-label="Thai Kedmanee and English keyboard">' +
+    '<div class="keyboard-heading"><h2 class="keyboard-title">Thai / English keyboard</h2><span class="keyboard-layer" id="keyboardLayer">Thai · Kedmanee</span></div>' +
+    '<div class="keyboard-legend"><span>English: small label</span><span>Thai: <strong>lower</strong> · Shift + Thai: upper</span><span>Type or tap a key</span></div>' +
+    '<div class="keyboard-rows">' + rows + '</div><div class="keyboard-hint" id="keyboardHint" aria-live="polite" aria-atomic="true"></div></section>';
+}
+
+function updateKeyboardShift() {
+  var keyboard = document.getElementById('typingKeyboard');
+  if (!keyboard) return;
+  var shifted = keyboardShiftHeld || !!(typingState && typingState.shift);
+  keyboard.classList.toggle('shift-active', shifted);
+  document.getElementById('keyboardLayer').textContent = shifted ? 'Shift · upper Thai characters' : 'Thai · Kedmanee';
+  keyboard.querySelectorAll('[data-key-code^="Shift"]').forEach(function(key) {
+    key.classList.toggle('shift-on', shifted);
+    key.setAttribute('aria-pressed', String(shifted));
+  });
+}
+
+function updateKeyboardHint() {
+  var keyboard = document.getElementById('typingKeyboard');
+  var input = document.getElementById('typingInput');
+  if (!keyboard || !input || !typingState) return;
+  keyboard.querySelectorAll('.next-key').forEach(function(key) { key.classList.remove('next-key'); });
+  var hint = document.getElementById('keyboardHint');
+  if (input.readOnly) {
+    hint.textContent = studyType === 'srs' ? 'Meaning revealed. Choose a rating to continue.' : 'Meaning revealed. Choose Next to continue.';
+    return;
+  }
+  var typed = input.value.normalize('NFC');
+  var expected = typingState.word.normalize('NFC');
+  if (typingState.correct) {
+    keyboard.querySelector('[data-key-code="Enter"]').classList.add('next-key');
+    hint.textContent = '✓ Ready! Press Enter to reveal the meaning.';
+    return;
+  }
+  if (typingState.composing) { hint.textContent = 'Finish typing the current character…'; return; }
+  if (expected.indexOf(typed) !== 0) {
+    keyboard.querySelector('[data-key-code="Backspace"]').classList.add('next-key');
+    hint.textContent = 'Use Backspace to fix the spelling, then keep going.';
+    return;
+  }
+  var char = Array.from(expected.slice(typed.length))[0];
+  var next = findThaiKey(char);
+  if (!next) { hint.textContent = 'Use your Thai keyboard to type the next character.'; return; }
+  keyboard.querySelector('[data-key-code="' + next.code + '"]').classList.add('next-key');
+  if (next.shift) keyboard.querySelectorAll('[data-key-code^="Shift"]').forEach(function(key) { key.classList.add('next-key'); });
+  hint.innerHTML = 'Next: <span class="hint-char" lang="th">' + escapeStudyHtml(displayKeyboardChar(char)) + '</span> → <kbd>' + (next.shift ? 'Shift + ' : '') + escapeStudyHtml(next.label.split(' ')[0]) + '</kbd>';
+}
+
+function pressKeyboardKey(code, pulse) {
+  var keyboard = document.getElementById('typingKeyboard');
+  if (!keyboard) return;
+  var key = Array.from(keyboard.querySelectorAll('[data-key-code]')).find(function(button) { return button.dataset.keyCode === code; });
+  if (!key) return;
+  clearTimeout(keyboardPressTimers[code]);
+  key.classList.add('is-pressed');
+  if (pulse && !keyboardHeldKeys[code]) releaseKeyboardKey(code);
+}
+
+function releaseKeyboardKey(code) {
+  clearTimeout(keyboardPressTimers[code]);
+  keyboardPressTimers[code] = setTimeout(function() {
+    var keyboard = document.getElementById('typingKeyboard');
+    if (keyboard) keyboard.querySelectorAll('[data-key-code]').forEach(function(key) {
+      if (key.dataset.keyCode === code) key.classList.remove('is-pressed');
+    });
+    delete keyboardPressTimers[code];
+  }, 140);
+}
+
+function resetKeyboardPresses() {
+  Object.keys(keyboardPressTimers).forEach(function(code) { clearTimeout(keyboardPressTimers[code]); });
+  keyboardPressTimers = {};
+  keyboardHeldKeys = {};
+  keyboardShiftHeld = false;
+  var keyboard = document.getElementById('typingKeyboard');
+  if (keyboard) keyboard.querySelectorAll('.is-pressed').forEach(function(key) { key.classList.remove('is-pressed'); });
+  updateKeyboardShift();
+}
+
+function handleKeyboardKeydown(event) {
+  if (event.target.id !== 'typingInput' || !document.getElementById('studyView').classList.contains('active')) return;
+  keyboardShiftHeld = event.shiftKey;
+  updateKeyboardShift();
+  if (event.metaKey || event.ctrlKey || event.altKey) { resetKeyboardPresses(); return; }
+  // Physical positions work with either an English or Thai OS input language.
+  keyboardHeldKeys[event.code] = true;
+  pressKeyboardKey(event.code, false);
+}
+
+function handleKeyboardKeyup(event) {
+  if (!document.getElementById('typingKeyboard') || !document.getElementById('studyView').classList.contains('active')) return;
+  keyboardShiftHeld = event.shiftKey;
+  delete keyboardHeldKeys[event.code];
+  updateKeyboardShift();
+  releaseKeyboardKey(event.code);
+}
+
+function handleKeyboardInput(event) {
+  // Mobile/IME keyboards may provide input events without a physical key code.
+  if (event.isComposing || !event.data || event.inputType === 'insertFromPaste') return;
+  var key = findThaiKey(Array.from(event.data).pop());
+  if (key) {
+    pressKeyboardKey(key.code, true);
+    if (key.shift) pressKeyboardKey('ShiftLeft', true);
+  }
+}
+
+function handleVirtualKey(event) {
+  var button = event.target.closest('[data-key-code]');
+  var input = document.getElementById('typingInput');
+  if (!button || !input || !typingState || studyCardPending) return;
+  var code = button.dataset.keyCode;
+  pressKeyboardKey(code, true);
+  if (code.indexOf('Shift') === 0) {
+    typingState.shift = !typingState.shift;
+    updateKeyboardShift();
+    return;
+  }
+  if (button.getAttribute('aria-disabled') === 'true') return;
+  if (code === 'Enter') { checkTypingInput(); flipCard(); return; }
+  if (input.readOnly || typingState.composing) return;
+  input.focus({preventScroll:true});
+  var start = input.selectionStart;
+  var end = input.selectionEnd;
+  if (code === 'ArrowLeft' || code === 'ArrowRight') {
+    var position = code === 'ArrowLeft' ? (start !== end ? start : Math.max(0, start - 1)) : (start !== end ? end : Math.min(input.value.length, end + 1));
+    input.setSelectionRange(position, position);
+    return;
+  }
+  var char = '';
+  if (code === 'Backspace') {
+    if (start === end) start = Math.max(0, start - 1);
+  } else if (code === 'Space') {
+    char = ' ';
+  } else {
+    var key = THAI_KEY_ROWS.flat().find(function(key) { return key[0] === code; });
+    if (!key || !key[2]) return;
+    char = key[keyboardShiftHeld || typingState.shift ? 3 : 2];
+  }
+  input.setRangeText(char, start, end, 'end');
+  // On-screen Shift applies to one character, like a touch keyboard.
+  if (char && typingState.shift) { typingState.shift = false; updateKeyboardShift(); }
+  checkTypingInput();
+}
+
 function escapeStudyHtml(value) {
   return String(value || '').replace(/[&<>"']/g, function(char) {
     return {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char];
@@ -7685,6 +7933,7 @@ function checkTypingInput(event) {
   if (typingState.composing || (event && event.isComposing)) {
     typingState.correct = false;
     updateTypingControls();
+    updateKeyboardHint();
     return;
   }
   // Keep Thai vowels and tone marks intact; compare the whole word, not its length.
@@ -7699,6 +7948,7 @@ function checkTypingInput(event) {
     incorrect ? 'Check your spelling, vowels, and tone marks.' :
     typed ? 'Keep going…' : 'Use your Thai keyboard to type the word above.';
   updateTypingControls();
+  updateKeyboardHint();
 }
 
 function startTypingComposition() {
@@ -7706,6 +7956,7 @@ function startTypingComposition() {
   typingState.composing = true;
   typingState.correct = false;
   updateTypingControls();
+  updateKeyboardHint();
 }
 
 function endTypingComposition() {
@@ -7723,6 +7974,7 @@ function handleTypingKeydown(event) {
 }
 
 function renderStudyCard() {
+  resetKeyboardPresses();
   studyCardPending = false;
   typingState = null;
   studyCardAnswerHtml = '';
@@ -7734,6 +7986,7 @@ function renderStudyCard() {
   document.getElementById('studyProgress').textContent = (studyIndex + 1) + '/' + total;
   document.getElementById('studyProgressBar').style.width = (studyIndex / total * 100) + '%';
   var content = document.getElementById('studyContent');
+  content.classList.toggle('typing-study', studyTyping);
   var bmIcon = isBookmarked(word) ? '🔖' : '🏷️';
   var bmClass = isBookmarked(word) ? 'bookmark-btn active' : 'bookmark-btn';
   typingState = studyTyping ? {word:word, correct:false, composing:false} : null;
@@ -7749,7 +8002,7 @@ function renderStudyCard() {
   }
   studyCardAnswerHtml = backHtml;
   var cardHtml = '<div class="flashcard-container"><div class="bookmark-row"><button class="' + bmClass + '" data-bm-word="' + escapeStudyHtml(word) + '" onclick="toggleCurrentBookmark()" aria-label="Toggle bookmark">' + bmIcon + '</button></div><div class="flashcard' + (studyTyping ? ' typing-card' : '') + '" id="flashcard" role="button" tabindex="0" aria-label="' + escapeStudyHtml(word) + ' — Reveal answer" aria-disabled="' + studyTyping + '" onclick="flipCard()" onkeydown="if(event.key === \'Enter\'){event.preventDefault();flipCard();}"><div class="flashcard-front flashcard-face" aria-hidden="false">' + frontHtml + '</div><div class="flashcard-back flashcard-face" id="studyCardAnswer" aria-hidden="true"></div></div></div>';
-  var typingHtml = studyTyping ? '<div class="typing-practice"><label for="typingInput">Type the Thai word</label><input class="typing-input" id="typingInput" type="text" lang="th" placeholder="พิมพ์คำภาษาไทย" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="typingFeedback" aria-invalid="false"><div class="typing-feedback" id="typingFeedback" role="status" aria-live="polite" aria-atomic="true">Use your Thai keyboard to type the word above.</div></div>' : '';
+  var typingHtml = studyTyping ? '<div class="typing-practice"><label for="typingInput">Type the Thai word</label><input class="typing-input" id="typingInput" type="text" lang="th" placeholder="พิมพ์คำภาษาไทย" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="typingFeedback" aria-invalid="false"><div class="typing-feedback" id="typingFeedback" role="status" aria-live="polite" aria-atomic="true">Use your Thai keyboard or tap the keys below.</div></div>' : '';
   var flipHtml = '<button class="nav-btn nav-flip" id="flipButton" onclick="flipCard()"' + (studyTyping ? ' disabled' : '') + '>🔄 Flip<span class="nav-key">' + (studyTyping ? 'Enter' : 'Space') + '</span></button>';
 
   if (studyType === 'free') {
@@ -7759,12 +8012,21 @@ function renderStudyCard() {
     content.innerHTML = cardHtml + typingHtml + (studyTyping ? '<div class="nav-buttons" id="typingReveal">' + flipHtml + '</div>' : '') + '<div class="rating-buttons" id="ratingButtons" style="display:none"><button class="rate-btn rate-again" onclick="rateCard(1)">Again<span class="time-hint">1m</span></button><button class="rate-btn rate-hard" onclick="rateCard(2)">Hard<span class="time-hint">10m</span></button><button class="rate-btn rate-good" onclick="rateCard(3)">Good<span class="time-hint">1d</span></button><button class="rate-btn rate-easy" onclick="rateCard(4)">Easy<span class="time-hint">4d+</span></button></div><div class="nav-hints" id="srsHints" style="display:none">' + (isNew ? '✨ New word · ' : '') + '<kbd>Space</kbd> flip · <kbd>A</kbd> again · <kbd>S</kbd> hard · <kbd>D</kbd> good · <kbd>F</kbd> easy · <kbd>B</kbd> bookmark</div>';
   }
   if (studyTyping) {
+    content.querySelector('.typing-practice').insertAdjacentHTML('afterend', renderTypingKeyboard());
+    var keyboard = document.getElementById('typingKeyboard');
+    keyboard.addEventListener('pointerdown', function(event) {
+      // Keep the input's caret when clicking a virtual key.
+      if (event.target.closest('[data-key-code]')) event.preventDefault();
+    });
+    keyboard.addEventListener('click', handleVirtualKey);
     var input = document.getElementById('typingInput');
     input.addEventListener('input', checkTypingInput);
+    input.addEventListener('input', handleKeyboardInput);
     input.addEventListener('compositionstart', startTypingComposition);
     input.addEventListener('compositionend', endTypingComposition);
     input.addEventListener('keydown', handleTypingKeydown);
     input.focus({preventScroll:true});
+    updateKeyboardHint();
   }
 }
 
@@ -7787,6 +8049,7 @@ function flipCard() {
     input.readOnly = flipped;
     document.getElementById('typingFeedback').textContent = flipped ? '✓ Word typed correctly.' : '✓ Correct! Press Enter or Flip to reveal.';
     if (flipped) input.blur();
+    updateKeyboardHint();
   }
   if (studyType === 'srs') {
     document.getElementById('ratingButtons').style.display = flipped ? 'flex' : 'none';
@@ -7833,6 +8096,7 @@ function toggleCurrentBookmark() {
 function handleStudyKeydown(e) {
   if (!document.getElementById('studyView').classList.contains('active')) return;
   if (e.isComposing || e.keyCode === 229 || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest('#typingKeyboard')) return;
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
   if ((studyType === 'free' || studyType === 'srs') && !document.getElementById('flashcard')) return;
   if (studyType === 'adaptive') {
@@ -7880,6 +8144,8 @@ function showCelebration(title, msg) {
 }
 
 function renderCompletionScreen() {
+  resetKeyboardPresses();
+  document.getElementById('studyContent').classList.remove('typing-study');
   var content = document.getElementById('studyContent');
   document.getElementById('studyProgress').textContent = '';
   document.getElementById('studyProgressBar').style.width = '100%';
@@ -7903,6 +8169,7 @@ function renderCompletionScreen() {
 }
 
 function exitStudy() {
+  resetKeyboardPresses();
   document.getElementById('studyView').classList.remove('active');
   stopTimer();
   renderDashboard();
@@ -8064,6 +8331,7 @@ function getAdaptiveWords(level, count) {
 }
 
 function renderAdaptiveCard() {
+  document.getElementById('studyContent').classList.remove('typing-study');
   var challengeLevel = adaptiveLevel;
   var isChallenge = false;
   if (adaptiveStreak >= 2 && adaptiveLevel < 5 && Math.random() < 0.3) {
@@ -8445,6 +8713,10 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 document.addEventListener('keydown', handleStudyKeydown);
+document.addEventListener('keydown', handleKeyboardKeydown, true);
+document.addEventListener('keyup', handleKeyboardKeyup);
+window.addEventListener('blur', resetKeyboardPresses);
+document.addEventListener('visibilitychange', function() { if (document.hidden) resetKeyboardPresses(); });
 
 // ============ WINDOW EXPORTS ============
 window.toggleDeckGroup = toggleDeckGroup;
