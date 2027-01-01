@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use Capy Nano TTS, please cite it as below."
+title: "Capy Nano TTS: a small Thai and English text-to-speech model"
+version: "0.3.0"
+type: software
+authors:
+  - family-names: Wangwiwattana
+    given-names: Chatchai
+    affiliation: University of the Thai Chamber of Commerce; Mark Digital Academy
+    orcid: https://orcid.org/0000-0002-2922-6498
+date-released: "2026-12-30"
+repository-code: "https://github.com/redeian/capy-nano-tts"
+url: "https://redeian.github.io/capy-nano-tts/"
+license: Apache-2.0
+keywords: [text-to-speech, Thai, English, code-switching, on-device, streaming]
