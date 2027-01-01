@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="dark">
 <title>Arn Thai — Thai Vocabulary Learning</title>
+<link rel="stylesheet" href="typing-practice.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -454,6 +455,16 @@ body { font-family:var(--font-ui); background:var(--bg); color:var(--text); min-
 
 .bm-badge { display:inline-flex; align-items:center; gap:2px; background:rgba(212,160,23,0.2); color:#B8900F; font-size:0.75rem; font-weight:700; padding:2px 8px; border-radius:10px; margin-left:6px; }
 .deck-card .bm-badge { background:rgba(212,160,23,0.15); }
+
+/* Click-to-read controls stay outside both flipping card faces. */
+.card-tools { gap:12px; align-items:center; justify-content:space-between; }
+.read-card-btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-width:100px; min-height:44px; padding:8px 14px; border:1px solid var(--teal); border-radius:var(--radius-sm); background:var(--bg-card); color:var(--teal); font:600 0.9rem var(--font-ui); cursor:pointer; }
+.read-card-btn:hover, .read-card-btn.is-reading { background:var(--teal); color:#FFF; }
+.read-card-btn:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+.card-audio-info { width:100%; max-width:420px; min-height:35px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 12px; margin:4px 0 8px; font-size:0.73rem; color:var(--text-light); }
+.card-audio-info a { color:var(--text-light); text-underline-offset:2px; }
+.card-audio-info .audio-error { color:var(--red-dark); }
+
 </style>
 </head>
 <body>
@@ -506,6 +517,11 @@ body { font-family:var(--font-ui); background:var(--bg); color:var(--text); min-
   </div>
   <button class="action-btn primary" style="width:100%;margin-bottom:12px;padding:20px" onclick="startAdaptive()">
     <div class="icon" style="font-size:2.4rem">🧠</div><div class="label" style="font-size:1.1rem">Adaptive Mode</div><div class="sub">Smart difficulty · adjusts to your level</div>
+  </button>
+  <button class="action-btn typing-launch" onclick="openThaiTyping()">
+    <div class="typing-launch-icon" aria-hidden="true">ก</div>
+    <div><div class="label">Typing Mode</div><div class="sub">Thai keyboard practice · 1 min, 2 min, or no time limit</div></div>
+    <span class="typing-launch-arrow" aria-hidden="true">→</span>
   </button>
   <div class="action-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px;">
     <button class="action-btn" style="padding:14px 8px;" onclick="openBrowseMode()">
@@ -646,6 +662,7 @@ body { font-family:var(--font-ui); background:var(--bg); color:var(--text); min-
   </div>
 </div>
 
+<script src="./flashcard-audio.js"></script>
 <script>
 const LEVELS = {
   1: {name:"Beginner", desc:"Most common words", color:"#0D9488"},
@@ -7256,6 +7273,7 @@ function selectStudent(name) {
 }
 
 function showStudentSelect() {
+  if (window.flashcardAudio) window.flashcardAudio.stop();
   document.getElementById('dashboard').style.display = 'none';
   document.getElementById('studentSelect').style.display = 'flex';
   renderStudentSelect();
@@ -7507,6 +7525,8 @@ function setDeckTypingEnabled(enabled) {
 }
 
 function showModeSelect() {
+  if (window.flashcardAudio) window.flashcardAudio.stop();
+  stopDeckTypingSpeed();
   resetKeyboardPresses();
   document.getElementById('studyContent').classList.remove('typing-study');
   typingState = null;
@@ -7546,6 +7566,8 @@ function showModeSelect() {
 }
 
 function backToDashboard() {
+  if (window.flashcardAudio) window.flashcardAudio.stop();
+  stopDeckTypingSpeed();
   resetKeyboardPresses();
   document.getElementById('studyView').classList.remove('active');
   stopTimer();
@@ -7748,7 +7770,8 @@ function findThaiKey(char) {
   return null;
 }
 
-function renderTypingKeyboard() {
+function renderTypingKeyboard(prefix) {
+  prefix = prefix || 'typing';
   var rows = THAI_KEY_ROWS.map(function(row) {
     return '<div class="keyboard-row">' + row.map(function(key) {
       var printable = !!key[2];
@@ -7760,10 +7783,10 @@ function renderTypingKeyboard() {
         (printable ? '<span class="keyboard-english">' + escapeStudyHtml(english) + '</span><span class="keyboard-thai shift" lang="th">' + escapeStudyHtml(displayKeyboardChar(key[3])) + '</span><span class="keyboard-thai base" lang="th">' + escapeStudyHtml(displayKeyboardChar(key[2])) + '</span>' : escapeStudyHtml(english)) + '</button>';
     }).join('') + '</div>';
   }).join('');
-  return '<section class="typing-keyboard" id="typingKeyboard" aria-label="Thai Kedmanee and English keyboard">' +
-    '<div class="keyboard-heading"><h2 class="keyboard-title">Thai / English keyboard</h2><span class="keyboard-layer" id="keyboardLayer">Thai · Kedmanee</span></div>' +
+  return '<section class="typing-keyboard" id="' + prefix + 'Keyboard" aria-label="Thai Kedmanee and English keyboard">' +
+    '<div class="keyboard-heading"><h2 class="keyboard-title">Thai / English keyboard</h2><span class="keyboard-layer" id="' + (prefix === 'typing' ? 'keyboardLayer' : prefix + 'KeyboardLayer') + '">Thai · Kedmanee</span></div>' +
     '<div class="keyboard-legend"><span>English: small label</span><span>Thai: <strong>lower</strong> · Shift + Thai: upper</span><span>Type or tap a key</span></div>' +
-    '<div class="keyboard-rows">' + rows + '</div><div class="keyboard-hint" id="keyboardHint" aria-live="polite" aria-atomic="true"></div></section>';
+    '<div class="keyboard-rows">' + rows + '</div><div class="keyboard-hint" id="' + (prefix === 'typing' ? 'keyboardHint' : prefix + 'KeyboardHint') + '" aria-live="polite" aria-atomic="true"></div></section>';
 }
 
 function updateKeyboardShift() {
@@ -7930,6 +7953,7 @@ function checkTypingInput(event) {
   var input = document.getElementById('typingInput');
   var feedback = document.getElementById('typingFeedback');
   if (!typingState || !input || !feedback || studyCardPending) return;
+  updateDeckTypingSpeed();
   if (typingState.composing || (event && event.isComposing)) {
     typingState.correct = false;
     updateTypingControls();
@@ -7974,6 +7998,8 @@ function handleTypingKeydown(event) {
 }
 
 function renderStudyCard() {
+  if (window.flashcardAudio) window.flashcardAudio.stop();
+  stopDeckTypingSpeed();
   resetKeyboardPresses();
   studyCardPending = false;
   typingState = null;
@@ -8001,8 +8027,9 @@ function renderStudyCard() {
     backHtml += '<div class="sentence-label">Example</div><div class="sentence" lang="th">' + escapeStudyHtml(wd.sample) + '</div>';
   }
   studyCardAnswerHtml = backHtml;
-  var cardHtml = '<div class="flashcard-container"><div class="bookmark-row"><button class="' + bmClass + '" data-bm-word="' + escapeStudyHtml(word) + '" onclick="toggleCurrentBookmark()" aria-label="Toggle bookmark">' + bmIcon + '</button></div><div class="flashcard' + (studyTyping ? ' typing-card' : '') + '" id="flashcard" role="button" tabindex="0" aria-label="' + escapeStudyHtml(word) + ' — Reveal answer" aria-disabled="' + studyTyping + '" onclick="flipCard()" onkeydown="if(event.key === \'Enter\'){event.preventDefault();flipCard();}"><div class="flashcard-front flashcard-face" aria-hidden="false">' + frontHtml + '</div><div class="flashcard-back flashcard-face" id="studyCardAnswer" aria-hidden="true"></div></div></div>';
-  var typingHtml = studyTyping ? '<div class="typing-practice"><label for="typingInput">Type the Thai word</label><input class="typing-input" id="typingInput" type="text" lang="th" placeholder="พิมพ์คำภาษาไทย" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="typingFeedback" aria-invalid="false"><div class="typing-feedback" id="typingFeedback" role="status" aria-live="polite" aria-atomic="true">Use your Thai keyboard or tap the keys below.</div></div>' : '';
+  var audioHtml = '<button type="button" class="read-card-btn" id="readCardButton" onclick="readCurrentCard(event)" aria-label="Read Thai word aloud" aria-pressed="false" aria-busy="false" aria-describedby="cardAudioStatus" title="Read Thai word aloud"><span aria-hidden="true">🎙️</span><span class="read-card-label">Listen</span></button>';
+  var cardHtml = '<div class="flashcard-container"><div class="bookmark-row card-tools">' + audioHtml + '<button class="' + bmClass + '" data-bm-word="' + escapeStudyHtml(word) + '" onclick="toggleCurrentBookmark()" aria-label="Toggle bookmark">' + bmIcon + '</button></div><div class="flashcard' + (studyTyping ? ' typing-card' : '') + '" id="flashcard" role="button" tabindex="0" aria-label="' + escapeStudyHtml(word) + ' — Reveal answer" aria-disabled="' + studyTyping + '" onclick="flipCard()" onkeydown="if(event.key === \'Enter\'){event.preventDefault();flipCard();}"><div class="flashcard-front flashcard-face" aria-hidden="false">' + frontHtml + '</div><div class="flashcard-back flashcard-face" id="studyCardAnswer" aria-hidden="true"></div></div><div class="card-audio-info"><span id="cardAudioStatus" role="status" aria-live="polite" aria-atomic="true"></span><a href="https://github.com/redeian/capy-nano-tts/tree/v0.3.0" target="_blank" rel="noopener noreferrer">Synthetic voice · Capy 0.3</a></div></div>';
+  var typingHtml = studyTyping ? '<div class="typing-practice"><label for="typingInput">Type the Thai word</label><input class="typing-input" id="typingInput" type="text" lang="th" placeholder="พิมพ์คำภาษาไทย" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="typingFeedback deckTypingSpeedNote" aria-invalid="false"><div class="deck-typing-speed"><strong><span id="deckTypingWpm">0</span> WPM</strong><span><span id="deckTypingCpm">0</span> chars/min</span><span>Word speed</span></div><div class="deck-speed-note" id="deckTypingSpeedNote">WPM = correct characters ÷ 5 ÷ minutes. Starts on your first character.</div><div class="typing-feedback" id="typingFeedback" role="status" aria-live="polite" aria-atomic="true">Use your Thai keyboard or tap the keys below.</div></div>' : '';
   var flipHtml = '<button class="nav-btn nav-flip" id="flipButton" onclick="flipCard()"' + (studyTyping ? ' disabled' : '') + '>🔄 Flip<span class="nav-key">' + (studyTyping ? 'Enter' : 'Space') + '</span></button>';
 
   if (studyType === 'free') {
@@ -8028,6 +8055,13 @@ function renderStudyCard() {
     input.focus({preventScroll:true});
     updateKeyboardHint();
   }
+}
+
+function readCurrentCard(event) {
+  if (event) event.stopPropagation();
+  if (studyCardPending || !document.getElementById('flashcard')) return;
+  var wd = getWordData(studyQueue[studyIndex]);
+  if (wd && window.flashcardAudio) window.flashcardAudio.toggle(wd.word);
 }
 
 function flipCard() {
@@ -8064,6 +8098,7 @@ function rateCard(rating) {
   var card = document.getElementById('flashcard');
   if (studyType !== 'srs' || !card || !card.classList.contains('flipped') || isTypingLocked() || studyCardPending) return;
   studyCardPending = true;
+  if (window.flashcardAudio) window.flashcardAudio.stop();
   var colors = {1:'red', 2:'orange', 3:'green', 4:'blue'};
   flashScreen(colors[rating] || 'blue');
   var btn = document.querySelectorAll('.rate-btn')[rating-1];
@@ -8096,7 +8131,7 @@ function toggleCurrentBookmark() {
 function handleStudyKeydown(e) {
   if (!document.getElementById('studyView').classList.contains('active')) return;
   if (e.isComposing || e.keyCode === 229 || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.target.closest('#typingKeyboard')) return;
+  if (e.target.closest('#typingKeyboard, #readCardButton')) return;
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
   if ((studyType === 'free' || studyType === 'srs') && !document.getElementById('flashcard')) return;
   if (studyType === 'adaptive') {
@@ -8125,6 +8160,7 @@ function handleStudyKeydown(e) {
 
 // ============ COMPLETION ============
 function showCompletion() {
+  if (window.flashcardAudio) window.flashcardAudio.stop();
   stopTimer();
   if (studyType === 'quiz') {
     var pct = Math.round(quizCorrect / quizQuestions.length * 100);
@@ -8144,6 +8180,7 @@ function showCelebration(title, msg) {
 }
 
 function renderCompletionScreen() {
+  stopDeckTypingSpeed();
   resetKeyboardPresses();
   document.getElementById('studyContent').classList.remove('typing-study');
   var content = document.getElementById('studyContent');
@@ -8169,6 +8206,8 @@ function renderCompletionScreen() {
 }
 
 function exitStudy() {
+  if (window.flashcardAudio) window.flashcardAudio.stop();
+  stopDeckTypingSpeed();
   resetKeyboardPresses();
   document.getElementById('studyView').classList.remove('active');
   stopTimer();
@@ -8800,5 +8839,6 @@ window.confirmDeleteCustomDeck = confirmDeleteCustomDeck;
 
 
 </script>
+<script src="typing-practice.js"></script>
 </body>
 </html>
